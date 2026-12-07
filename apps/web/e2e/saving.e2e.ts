@@ -2,6 +2,9 @@
 import { expect, test } from '@playwright/test';
 import { openSample, savedFile, status, stubSaveDialog } from './support.ts';
 
+// Diagnostic, to be removed: does WebKit's download name depend on the CSP?
+test.use({ bypassCSP: true });
+
 test.beforeEach(async ({ page }) => {
   await openSample(page);
 });

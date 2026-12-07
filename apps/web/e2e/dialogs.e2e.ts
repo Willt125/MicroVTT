@@ -28,7 +28,8 @@ test('the export dialog reopens right after closing', async ({ page }) => {
 test('shortcuts do not act behind an open dialog', async ({ page }) => {
   await openSample(page);
   const count = await rows(page).count();
-  await cueList(page).focus(); // Not the file input, which keeps focus in WebKit.
+  await rows(page).nth(1).click();
+  await cueList(page).focus();
   await page.keyboard.press('n'); // An edit to undo.
   await expect(rows(page)).toHaveCount(count + 1);
   await page.keyboard.press('?');
