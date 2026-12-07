@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSample, rows } from './support.ts';
+import { cueList, openSample, rows } from './support.ts';
 
 /**
  * A dialog's close event is queued as a task, so it can arrive after the dialog has been
@@ -28,6 +28,7 @@ test('the export dialog reopens right after closing', async ({ page }) => {
 test('shortcuts do not act behind an open dialog', async ({ page }) => {
   await openSample(page);
   const count = await rows(page).count();
+  await cueList(page).focus(); // Not the file input, which keeps focus in WebKit.
   await page.keyboard.press('n'); // An edit to undo.
   await expect(rows(page)).toHaveCount(count + 1);
   await page.keyboard.press('?');
