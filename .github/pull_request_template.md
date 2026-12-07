@@ -21,9 +21,19 @@ seeking". Add "!" after the type or scope for a breaking change. See CONTRIBUTIN
 
 <!-- What you ran, and in which browsers. CI runs Chromium, Firefox and WebKit. -->
 
+## Independent review
+
+<!--
+Required for features, breaking changes, security-sensitive code and large refactors (see
+CONTRIBUTING.md, "Pull requests"); otherwise write "Not needed". Say who or what reviewed (a
+person, or an AI agent started from fresh context), what it found, and what was fixed or why
+it stays.
+-->
+
 ## Checklist
 
 - [ ] The title is a Conventional Commits header.
 - [ ] `CHANGELOG.md` has an entry under "Unreleased" for anything users can notice.
 - [ ] `docs/MANUAL.md` is updated if the way the editor is used changed.
+- [ ] A feature or major change has had an independent review, and its findings are settled.
 - [ ] Nothing private or third-party (caption files, media, names) is included.

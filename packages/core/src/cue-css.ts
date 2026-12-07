@@ -309,11 +309,230 @@ function parseTarget(selector: string, embedded: boolean): Target | null {
   return { kind: 'cue-argument', selector: rewritten.join(', '), timed: state.timed };
 }
 
-/** URLs in STYLE blocks resolve only for data: URLs (§7.3). */
-const blockedUrl = (value: string): boolean =>
-  [...value.matchAll(/url\(\s*(['"]?)([^'")]*)\1\s*\)/gi)].some(
-    (m) => !/^data:/i.test((m[2] as string).trim()),
-  );
+/** A token of a CSS value, as far as fetching goes (CSS Syntax §4.3). */
+type ValueToken =
+  | { type: 'function'; name: string }
+  | { type: 'url'; value: string }
+  | { type: 'string'; value: string }
+  | { type: 'bad' } // A bad-url or bad-string token.
+  | { type: 'open' } // ( [ {
+  | { type: 'close' }; // ) ] }
+
+const isNameStart = (c: string): boolean => /[A-Za-z_]/.test(c) || c.charCodeAt(0) >= 0x80;
+const isName = (c: string): boolean => isNameStart(c) || /[0-9-]/.test(c);
+/** §4.2: a code point that makes an unquoted url bad. */
+const nonPrintable = (c: string): boolean => {
+  const n = c.charCodeAt(0);
+  return n <= 8 || n === 0x0b || (n >= 0x0e && n <= 0x1f) || n === 0x7f;
+};
+const isHex = (c: string): boolean => /[0-9A-Fa-f]/.test(c);
+const isNewline = (c: string | undefined): boolean => c === '\n' || c === '\r' || c === '\f';
+const isSpace = (c: string | undefined): boolean => c === ' ' || c === '\t' || isNewline(c);
+/** A backslash that starts an escape (§4.3.8). */
+const validEscape = (a: string | undefined, b: string | undefined): boolean =>
+  a === '\\' && b !== undefined && !isNewline(b);
+
+/**
+ * Tokenizes a CSS value or declaration list, keeping what decides whether it fetches: function
+ * names, url tokens, strings, and bad-url and bad-string tokens. Comments are dropped.
+ */
+function valueTokens(css: string): ValueToken[] {
+  // §3.3: newlines are normalized before tokenizing.
+  const s = css.replace(/\r\n?|\f/g, '\n');
+  const tokens: ValueToken[] = [];
+  let i = 0;
+  const escape = (): string => {
+    // At the character after a backslash.
+    let hex = '';
+    while (hex.length < 6 && i < s.length && isHex(s[i] as string)) hex += s[i++];
+    if (hex === '') return i < s.length ? (s[i++] as string) : '�';
+    if (isSpace(s[i])) i++;
+    const code = parseInt(hex, 16);
+    return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)
+      ? '�'
+      : String.fromCodePoint(code);
+  };
+  const startsIdent = (at: number): boolean => {
+    const [a, b, c] = [s[at], s[at + 1], s[at + 2]];
+    if (a === '-') return (b !== undefined && (isNameStart(b) || b === '-')) || validEscape(b, c);
+    return (a !== undefined && isNameStart(a)) || validEscape(a, b);
+  };
+  /** §4.3.10. */
+  const startsNumber = (at: number): boolean => {
+    const [a, b, c] = [s[at] ?? '', s[at + 1] ?? '', s[at + 2] ?? ''];
+    if (a === '+' || a === '-') return /[0-9]/.test(b) || (b === '.' && /[0-9]/.test(c));
+    if (a === '.') return /[0-9]/.test(b);
+    return /[0-9]/.test(a);
+  };
+  const name = (): string => {
+    let out = '';
+    while (i < s.length) {
+      const c = s[i] as string;
+      if (isName(c)) {
+        out += c;
+        i++;
+      } else if (validEscape(c, s[i + 1])) {
+        i++;
+        out += escape();
+      } else break;
+    }
+    return out;
+  };
+  while (i < s.length) {
+    const c = s[i] as string;
+    if (c === '/' && s[i + 1] === '*') {
+      const end = s.indexOf('*/', i + 2);
+      i = end < 0 ? s.length : end + 2;
+    } else if (c === '"' || c === "'") {
+      i++;
+      let value = '';
+      let bad = false;
+      while (i < s.length && s[i] !== c) {
+        const d = s[i] as string;
+        if (d === '\n') {
+          bad = true; // Not consumed: the newline follows the bad-string token.
+          break;
+        }
+        i++;
+        if (d !== '\\') value += d;
+        else if (s[i] === '\n') i++;
+        else if (i < s.length) value += escape();
+      }
+      if (!bad) i++;
+      tokens.push(bad ? { type: 'bad' } : { type: 'string', value });
+    } else if (startsNumber(i)) {
+      // A number, with its unit or % (§4.3.12): never a function.
+      if (s[i] === '+' || s[i] === '-') i++;
+      const digits = (): void => {
+        while (/[0-9]/.test(s[i] ?? '')) i++;
+      };
+      digits();
+      if (s[i] === '.' && /[0-9]/.test(s[i + 1] ?? '')) {
+        i++;
+        digits();
+      }
+      if (
+        (s[i] === 'e' || s[i] === 'E') &&
+        (/[0-9]/.test(s[i + 1] ?? '') ||
+          (/[+-]/.test(s[i + 1] ?? '') && /[0-9]/.test(s[i + 2] ?? '')))
+      ) {
+        i += 2;
+        digits();
+      }
+      if (startsIdent(i)) name();
+    } else if (s.startsWith('<!--', i) || s.startsWith('-->', i)) {
+      i += s[i] === '<' ? 4 : 3; // CDO and CDC.
+    } else if (startsIdent(i)) {
+      const ident = name();
+      if (s[i] !== '(') continue;
+      i++;
+      if (ident.toLowerCase() === 'url') {
+        let j = i;
+        while (isSpace(s[j])) j++;
+        if (s[j] === '"' || s[j] === "'") {
+          tokens.push({ type: 'function', name: 'url' });
+          continue;
+        }
+        // An unquoted url token (§4.3.6).
+        i = j;
+        let value = '';
+        let bad = false;
+        while (i < s.length && s[i] !== ')') {
+          const d = s[i] as string;
+          if (isSpace(d)) {
+            while (isSpace(s[i])) i++;
+            if (i < s.length && s[i] !== ')') bad = true;
+          } else if (d === '"' || d === "'" || d === '(' || nonPrintable(d)) {
+            bad = true;
+            i++;
+          } else if (d === '\\') {
+            if (validEscape(d, s[i + 1])) {
+              i++;
+              if (!bad) value += escape();
+            } else {
+              bad = true;
+              i++;
+            }
+          } else {
+            value += d;
+            i++;
+          }
+          if (bad) {
+            // Consume the remnants of a bad url (§4.3.14).
+            while (i < s.length && s[i] !== ')') i += validEscape(s[i], s[i + 1]) ? 2 : 1;
+            break;
+          }
+        }
+        i++;
+        tokens.push(bad ? { type: 'bad' } : { type: 'url', value });
+      } else tokens.push({ type: 'function', name: ident.toLowerCase() });
+    } else if (c === '\\') {
+      i++; // An invalid escape: a delim.
+    } else {
+      if (c === '(' || c === '[' || c === '{') tokens.push({ type: 'open' });
+      else if (c === ')' || c === ']' || c === '}') tokens.push({ type: 'close' });
+      i++;
+    }
+  }
+  return tokens;
+}
+
+/** Functions whose arguments the browser may fetch. */
+const FETCHING = new Set([
+  'url',
+  'src',
+  'image',
+  'image-set',
+  '-webkit-image-set',
+  'cross-fade',
+  '-webkit-cross-fade',
+]);
+/** Functions whose value can't be seen here. */
+const DYNAMIC = new Set(['var', 'attr', 'env', 'if', 'inherit']);
+const isDynamic = (name: string): boolean => DYNAMIC.has(name) || name.startsWith('--');
+/** Functions whose strings are not URLs: image types, font formats and techs, local fonts. */
+const NOT_URLS = new Set(['type', 'format', 'tech', 'local']);
+const isDataUrl = (url: string): boolean => /^data:/i.test(url.trim());
+
+/**
+ * URLs in STYLE blocks resolve only for data: URLs (§7.3). A value (or a block of declarations)
+ * is blocked when it has a url token, or a string inside a function that may fetch, other
+ * than a data: URL; when it mixes such a function with var(), attr(), env(), if(), inherit()
+ * or a custom function, whose value can't be seen here; or when
+ * it has a bad-url or bad-string token, which a browser would skip over rather than read as we
+ * do.
+ */
+const blockedUrl = (css: string): boolean => {
+  const tokens = valueTokens(css);
+  const stack: (string | null)[] = [];
+  let fetching = false;
+  let dynamic = false;
+  for (const t of tokens) {
+    if (t.type === 'bad') return true;
+    if (t.type === 'url') {
+      if (!isDataUrl(t.value)) return true;
+      fetching = true;
+    } else if (t.type === 'function') {
+      stack.push(t.name);
+      if (FETCHING.has(t.name)) fetching = true;
+      if (isDynamic(t.name)) dynamic = true;
+    } else if (t.type === 'open') stack.push(null);
+    else if (t.type === 'close') stack.pop();
+    else {
+      // A string: a URL when any function around it fetches, unless it is a type(), format(),
+      // tech() or local() argument. (if() and the like can pass it on to the function.)
+      const named = stack.filter((f): f is string => f !== null);
+      const nearest = named[named.length - 1];
+      if (
+        named.some((f) => FETCHING.has(f)) &&
+        !(nearest !== undefined && NOT_URLS.has(nearest)) &&
+        !isDataUrl(t.value)
+      )
+        return true;
+    }
+  }
+  return fetching && dynamic;
+};
 
 const IMPORTANT = /!\s*important\s*$/i;
 

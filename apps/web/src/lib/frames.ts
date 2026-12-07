@@ -18,13 +18,15 @@ export const FRAME_RATES: readonly { fps: number; label: string }[] = [
 ];
 
 /**
- * A measured rate as the common rate it is within 0.5% of, or as measured (to three places).
- * Container timing is rarely exact, so 29.969 is reported as 29.97.
+ * A measured rate as the nearest common rate, if within 0.5% of it, or as measured (to three
+ * places). Container timing is rarely exact, so 29.969 is reported as 29.97; the NTSC rates are
+ * only 0.1% from the whole ones, so the nearest wins and 24 stays 24.
  */
 export function standardRate(measured: number): number | null {
   if (!Number.isFinite(measured) || measured <= 0) return null;
-  const near = FRAME_RATES.find((r) => Math.abs(measured - r.fps) / r.fps < 0.005);
-  return near ? near.fps : Math.round(measured * 1000) / 1000;
+  const error = (fps: number): number => Math.abs(measured - fps) / fps;
+  const near = FRAME_RATES.reduce((best, r) => (error(r.fps) < error(best.fps) ? r : best));
+  return error(near.fps) < 0.005 ? near.fps : Math.round(measured * 1000) / 1000;
 }
 
 /** "29.97", "25" or "12.5" for a rate. */

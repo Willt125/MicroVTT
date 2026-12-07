@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSample } from './support.ts';
+import { openSample, rows } from './support.ts';
 
 /**
  * A dialog's close event is queued as a task, so it can arrive after the dialog has been
@@ -22,4 +22,24 @@ test('the export dialog reopens right after closing', async ({ page }) => {
   });
   await page.waitForTimeout(300);
   await expect(page.getByRole('dialog')).toBeVisible();
+});
+
+/** Shortcuts are left to an open dialog, rather than editing the document behind it. */
+test('shortcuts do not act behind an open dialog', async ({ page }) => {
+  await openSample(page);
+  const count = await rows(page).count();
+  await page.keyboard.press('n'); // An edit to undo.
+  await expect(rows(page)).toHaveCount(count + 1);
+  await page.keyboard.press('?');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button').first().focus();
+  await page.keyboard.press('n');
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(rows(page)).toHaveCount(count + 1);
+  // With the dialog closed, the same keys act again.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(rows(page)).toHaveCount(count);
 });

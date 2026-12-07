@@ -210,16 +210,38 @@ const RULE_LIST: RuleDefinition[] = [
     category: 'timing',
     title: 'Minimum duration',
     description: 'A cue shown too briefly to be read.',
-    params: [{ key: 'minMs', label: 'Shortest', unit: 'ms', min: 0, max: 5000, step: 10 }],
-    defaults: { minMs: 500 },
-    cue({ cue, index, next }, { minMs = 0 }, emit) {
+    params: [
+      { key: 'minMs', label: 'Shortest', unit: 'ms', min: 0, max: 5000, step: 10 },
+      { key: 'fps', label: 'Frame rate (0: none)', unit: 'fps', min: 0, max: 120, step: 0.001 },
+    ],
+    // fps 0 works in whole ms. A ruleset whose minimum is set in frames gives a frame rate, and
+    // then the video's rate is used when known: times are whole ms, so 20 frames at 24 fps can
+    // be 833 or 834 ms.
+    defaults: { minMs: 500, fps: 0 },
+    cue({ cue, index, next }, { minMs = 0, fps = 0 }, emit) {
       const d = duration(cue);
-      if (d >= minMs) return;
-      const end = cue.startMs + Math.ceil(minMs);
+      let end: number;
+      let message: string;
+      if (fps > 0) {
+        // The first frame starting at or after `ms`, allowing for frame starts rounded up to
+        // whole ms: so a cue counts the frames it is shown for, whether on frames or not.
+        const frameOf = (ms: number): number => Math.max(0, Math.ceil(((ms - 1) * fps) / 1000));
+        const minFrames = Math.ceil((minMs * fps) / 1000 - 1e-6);
+        const shown = frameOf(cue.endMs) - frameOf(cue.startMs);
+        if (shown >= minFrames) return;
+        const frame = frameOf(cue.startMs) + minFrames;
+        end = Math.max(cue.startMs + 1, Math.ceil((frame * 1000) / fps - 1e-6));
+        message = `Shown for ${shown} ${shown === 1 ? 'frame' : 'frames'}; the shortest is ${minFrames} at ${Math.round(fps * 1000) / 1000} fps.`;
+      } else {
+        // A fractional minimum (5/6 s) is met by the whole ms below it.
+        if (d >= Math.floor(minMs)) return;
+        end = cue.startMs + Math.floor(minMs);
+        message = `Shown for ${seconds(d)}; the shortest is ${seconds(minMs)}.`;
+      }
       const fits = !next || end <= next.cue.startMs;
       emit({
         index,
-        message: `Shown for ${seconds(d)}; the shortest is ${seconds(minMs)}.`,
+        message,
         ...(fits
           ? {
               fix: {

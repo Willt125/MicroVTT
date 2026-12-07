@@ -7,6 +7,12 @@ describe('frames', () => {
   it('recognizes common rates from measurements', () => {
     expect(standardRate(29.969)).toBe(NTSC);
     expect(standardRate(25.02)).toBe(25);
+    // The whole rates are 0.1% from the NTSC ones: the nearest wins.
+    expect(standardRate(24)).toBe(24);
+    expect(standardRate(30)).toBe(30);
+    expect(standardRate(60)).toBe(60);
+    expect(standardRate(23.98)).toBe(24_000 / 1001);
+    expect(standardRate(59.94)).toBe(60_000 / 1001);
     expect(standardRate(12.5)).toBe(12.5);
     expect(standardRate(0)).toBeNull();
     expect(standardRate(Number.NaN)).toBeNull();

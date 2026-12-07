@@ -124,6 +124,31 @@ describe('rules', () => {
       only('min-duration', { minMs: 500 }),
     );
     expect(blocked[0]?.fix).toBeUndefined(); // Lengthening would run into the next cue.
+    // 20 frames at 24 fps is 833 or 834 whole ms, depending on where the cue starts.
+    const twenty = doc(createCue(167, 1000, 'a'), createCue(4000, 4834, 'b'));
+    expect(checkQuality(twenty, only('min-duration', { minMs: 5000 / 6 }))).toEqual([]);
+    expect(checkQuality(twenty, only('min-duration', { minMs: 5000 / 6, fps: 24 }))).toEqual([]);
+    // Frames are counted only where a ruleset asks: a 500 ms minimum stays 500 ms with media.
+    const lite = only('min-duration', { minMs: 500 });
+    expect(checkQuality(doc(createCue(20, 520, 'a')), lite, {}, { fps: 25 })).toEqual([]);
+    const netflix = only('min-duration', { minMs: 5000 / 6, fps: 24 });
+    const at25 = checkQuality(doc(createCue(0, 800, 'a')), netflix, {}, { fps: 25 });
+    expect(at25[0]?.message).toBe('Shown for 20 frames; the shortest is 21 at 25 fps.');
+    expect(at25[0]?.fix?.change).toEqual({ kind: 'times', startMs: 0, endMs: 840 });
+    // Times off the frames: 793 ms from 20 ms shows 19 frames at 24 fps.
+    expect(checkQuality(doc(createCue(20, 813, 'a')), netflix).map((f) => f.message)).toEqual([
+      'Shown for 19 frames; the shortest is 20 at 24 fps.',
+    ]);
+    // 19 frames, lengthened to the start of the 20th frame after the cue's first.
+    const nineteen = doc(createCue(167, 959, 'a'), createCue(4000, 4792, 'b'));
+    expect(
+      checkQuality(nineteen, only('min-duration', { minMs: 5000 / 6, fps: 24 })).map(
+        (f) => f.fix?.change,
+      ),
+    ).toEqual([
+      { kind: 'times', startMs: 167, endMs: 1000 },
+      { kind: 'times', startMs: 4000, endMs: 4834 },
+    ]);
     expect(checkQuality(d, only('max-duration', { maxMs: 7000 })).map((f) => f.index)).toEqual([1]);
     const gap = checkQuality(d, only('min-gap', { minMs: 80 }));
     expect(gap.map((f) => f.index)).toEqual([1]);
@@ -454,7 +479,7 @@ describe('rulesets', () => {
     expect(params(byId('netflix-ja-sdh'), 'line-length')?.['max']).toBe(16);
     expect(params(byId('netflix-ja'), 'chars-per-second')).toEqual({ max: 4, halfWidth: 0.5 });
     expect(params(byId('netflix-ja-sdh'), 'chars-per-second')?.['max']).toBe(7);
-    expect(params(byId('netflix-ja'), 'min-duration')).toEqual({ minMs: 500 });
+    expect(params(byId('netflix-ja'), 'min-duration')).toEqual({ minMs: 500, fps: 0 });
     expect(byId('netflix-ja-sdh').rules['half-width-katakana']).toBeUndefined();
   });
 

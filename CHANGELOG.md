@@ -5,6 +5,24 @@ All notable changes to MicroVTT are recorded here. The format follows
 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html); what counts as the public API
 is set out in [CONTRIBUTING.md](CONTRIBUTING.md#versioning).
 
+## [Unreleased]
+
+### Fixed
+
+- **Privacy:** a file's STYLE blocks could still make the page load images or fonts from the
+  internet, by writing the URL in `image-set()`, with a `)` inside quotes, or with CSS escapes.
+  STYLE blocks are now read the way a browser reads them, and only their `data:` URLs are kept.
+  The built app also has a Content Security Policy that stops the page fetching anything but its
+  own scripts, styles and workers.
+- **Frame rates:** video at exactly 24, 30 or 60 fps was taken for 23.976, 29.97 or 59.94, so
+  frame stepping, shot changes and the frame rules drifted by a frame every 42 seconds or so.
+- **Shortcuts:** keys no longer act on the document behind an open dialog. `N` and `C` did with
+  the Shot changes dialog open, and `Ctrl`+`Z` and other `Ctrl` shortcuts did with any dialog.
+- **Quality:** the Netflix minimum duration no longer flags cues of exactly 20 frames that come
+  out at 833 ms. It is now counted in frames, at the video's frame rate when media is open and
+  at 24 fps otherwise, as the Netflix frame gaps are, and its fix ends the cue on a frame. Other
+  guides still count milliseconds.
+
 ## [0.2.2] - 2026-10-26
 
 ### Added
@@ -59,6 +77,7 @@ The first release. While the version is 0.y.z, anything may still change.
 - **Version:** shown at the bottom of the keyboard shortcuts dialog (`?`). Builds between releases
   add the commit they were built from, as in `0.1.0+abc1234`.
 
-[Unreleased]: https://github.com/Willt125/MicroVTT/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/Willt125/MicroVTT/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/Willt125/MicroVTT/releases/tag/v0.2.2
 [0.2.1]: https://github.com/Willt125/MicroVTT/releases/tag/v0.2.1
 [0.1.0]: https://github.com/Willt125/MicroVTT/releases/tag/v0.1.0

@@ -48,18 +48,25 @@
     });
   }
 
+  /** The ruleset's own value of a setting, before the user's changes and the video. */
+  const base = (id: QualityRuleId, key: string): number =>
+    ruleset?.rules[id]?.params?.[key] ?? (RULES[id].defaults[key] as number);
+
+  /**
+   * True when a frame-rate setting shows the video's rate: as in the checks, only for a rule
+   * that counts frames (a frame rate of 0 counts milliseconds).
+   */
+  const fromVideo = (id: QualityRuleId, key: string): boolean =>
+    key === 'fps' &&
+    editor.mediaFps !== null &&
+    overrides[id]?.params?.[key] === undefined &&
+    base(id, key) !== 0;
+
   function value(id: QualityRuleId, key: string): number {
     return (
-      overrides[id]?.params?.[key] ??
-      (key === 'fps' ? editor.mediaFps : null) ??
-      ruleset?.rules[id]?.params?.[key] ??
-      (RULES[id].defaults[key] as number)
+      overrides[id]?.params?.[key] ?? (fromVideo(id, key) ? editor.mediaFps : null) ?? base(id, key)
     );
   }
-
-  /** True when a frame-rate setting shows the video's rate. */
-  const fromVideo = (id: QualityRuleId, key: string): boolean =>
-    key === 'fps' && editor.mediaFps !== null && overrides[id]?.params?.[key] === undefined;
 
   function reset(): void {
     if (!ruleset) return;

@@ -91,7 +91,7 @@ const netflix = (children: boolean): Ruleset => ({
     'empty-cue': { severity: 'warning' },
     'min-duration': {
       severity: 'warning',
-      params: { minMs: 5000 / 6 },
+      params: { minMs: 5000 / 6, fps: 24 },
       source: 'netflix-general',
       section: '1. Duration (5/6 second)',
     },
@@ -206,7 +206,7 @@ const netflixTemplate = (children: boolean): Ruleset => ({
     'empty-cue': { severity: 'warning' },
     'min-duration': {
       severity: 'warning',
-      params: { minMs: 5000 / 6 },
+      params: { minMs: 5000 / 6, fps: 24 },
       source: 'netflix-templates',
       section: '12. Duration (5/6 second)',
     },
@@ -313,7 +313,7 @@ const netflixFinnish = (sdh: boolean, children: boolean): Ruleset => {
       'empty-cue': { severity: 'warning' },
       'min-duration': {
         severity: 'warning',
-        params: { minMs: 5000 / 6 },
+        params: { minMs: 5000 / 6, fps: 24 },
         source: 'netflix-general',
         section: '1. Duration (5/6 second)',
       },
@@ -468,7 +468,8 @@ const netflixTiming = (
   'empty-cue': { severity: 'warning' },
   'min-duration': {
     severity: 'warning',
-    params: { minMs },
+    // 5/6 s is 20 frames at 24 fps, and counted in frames; Japanese's 0.5 s is counted in ms.
+    params: { minMs, fps: minMs === 5000 / 6 ? 24 : 0 },
     source: minSource,
     section: minSection,
   },

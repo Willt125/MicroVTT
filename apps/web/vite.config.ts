@@ -42,6 +42,45 @@ const singleFileName = (): Plugin => ({
 });
 
 /**
+ * A Content Security Policy for the built page. Nothing the app does needs the network, so a
+ * file's STYLE blocks (or anything else) can't fetch from elsewhere, or from the app's own server
+ * beyond its scripts, styles and workers. The single file runs its
+ * scripts inline and starts its workers from blob: URLs. Styles are inline (cue styles are
+ * written into <style> elements). Not in the dev server, whose updates need more.
+ */
+const contentSecurityPolicy = (single: boolean): Plugin => ({
+  name: 'microvtt-content-security-policy',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler: () => [
+      {
+        tag: 'meta',
+        attrs: {
+          'http-equiv': 'Content-Security-Policy',
+          content: [
+            "default-src 'self'",
+            `script-src 'self'${single ? " 'unsafe-inline'" : ''}`,
+            "style-src 'self' 'unsafe-inline'",
+            // The app has no images, media or fonts of its own: a same-origin URL in a STYLE
+            // block would still reach the server it is hosted on.
+            'img-src data: blob:',
+            'media-src data: blob:',
+            'font-src data:',
+            "worker-src 'self' blob:",
+            "connect-src 'self' data: blob:",
+            "object-src 'none'",
+            "base-uri 'none'",
+            "form-action 'none'",
+          ].join('; '),
+        },
+        injectTo: 'head-prepend',
+      },
+    ],
+  },
+});
+
+/**
  * Two builds. The default one is a folder for a web server. `--mode single` is one HTML file
  * with everything in it (scripts, styles, both workers), to open from disk or pass around.
  */
@@ -49,7 +88,10 @@ export default defineConfig(({ mode }) => ({
   // Relative asset URLs so the built app also works when opened from disk or a sub-path.
   base: './',
   define: { __APP_VERSION__: JSON.stringify(appVersion()) },
-  plugins: mode === 'single' ? [svelte(), viteSingleFile(), singleFileName()] : [svelte()],
+  plugins:
+    mode === 'single'
+      ? [svelte(), viteSingleFile(), singleFileName(), contentSecurityPolicy(true)]
+      : [svelte(), contentSecurityPolicy(false)],
   resolve:
     mode === 'single'
       ? {

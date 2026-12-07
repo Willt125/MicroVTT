@@ -58,6 +58,16 @@ commits, and separate pull requests where you can.
   `git log` in a year.
 - **Fill in the template:** what and why, the version impact, and how it was tested. Link issues
   with `Fixes #123`, so they close on merge.
+- **Features and major changes get an independent review before they merge.** That means any
+  `feat` pull request, any breaking change, and any change to security-sensitive code (file
+  parsing, STYLE handling, the Content Security Policy, workflows and release scripts) or a large
+  refactor. The reviewer is a person or an AI agent that didn't write the change and starts from
+  fresh context: the diff, the code and this file, not the author's notes. It checks
+  correctness, security, accessibility, tests and docs, and backs each finding with a scenario
+  that fails. Every finding is fixed in the pull request or answered there with the reason it
+  stays, and the **Independent review** section of the template says who or what reviewed, what
+  was found and what was done. A change made in answer to the review that is itself large gets
+  reviewed again. Other fixes, docs and dependency updates don't need one, though they can ask for it.
 - **CI must be green:** lint, typecheck, unit tests, both builds, and the end-to-end tests in
   Chromium, Firefox and WebKit. A failing test is fixed, not skipped or retried until it passes.
 - **Update the docs with the code:** add a `CHANGELOG.md` entry under **Unreleased** for anything

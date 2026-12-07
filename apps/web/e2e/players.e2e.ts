@@ -27,6 +27,10 @@ import { cueList, type CueView } from '../../../packages/core/test/wpt-support.t
 import { Gen, generateDocument, rng } from '../../../packages/core/test/fuzz/generate.ts';
 import { differences } from './compare.ts';
 
+// These tests put scripts and tracks of their own into the app's page, which its Content
+// Security Policy would block.
+test.use({ bypassCSP: true });
+
 const require = createRequire(import.meta.url);
 
 const load = (text: string): VttDocument => {

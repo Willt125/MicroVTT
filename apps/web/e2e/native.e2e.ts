@@ -25,6 +25,10 @@ import { Gen, generateDocument, rng } from '../../../packages/core/test/fuzz/gen
 import { differences, type NativeResult } from './compare.ts';
 import { DEVIATIONS, knownDeviation, type BrowserName } from './native-deviations.ts';
 
+// These tests put scripts and tracks of their own into the app's page, which its Content
+// Security Policy would block.
+test.use({ bypassCSP: true });
+
 interface Input {
   name: string;
   bytes: Uint8Array;
