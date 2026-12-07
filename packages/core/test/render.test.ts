@@ -193,6 +193,68 @@ describe('style sheets (§8)', () => {
     );
   });
 
+  it.each([
+    'image-set("https://x/a.png" 1x)',
+    '-webkit-image-set(url(data:a) 1x, "https://x/b.png" 2x)',
+    'url("https://x/a)b.png")',
+    '\\75 rl(https://x/e.png)',
+    'url(\\68ttps://x/e.png)',
+    'image("https://x/a.png")',
+    'cross-fade(url(https://x/a.png), url(data:a))',
+    'image-set(var(--a) 1x)',
+    'url(data:x"y)',
+    'image-set(if(else: "https://x/if.png") 1x)',
+    'image-set(if(media(width > 0): "https://x/a.png"; else: "data:a") 1x)',
+    'image-set(--f("https://x/a.png") 1x)',
+    'image-set(inherit(--a, "https://x/a.png") 1x)',
+    '1.url(https://x/a.png)',
+    '<!--url(https://x/a.png)',
+    'image-set("https://x/a.png\n" 1x)',
+  ])('blocks URLs other than data: however they are written: %s', (value) => {
+    expect(scopeCueStylesheet(`::cue { background-image: ${value} }`, scope, true)).toBe('');
+  });
+
+  it('reads values as a browser does: bad urls, comments', () => {
+    // A quote in an unquoted url() makes a bad url, which ends at the next ")"; read as a
+    // string, it would hide the declaration after it.
+    expect(
+      scopeCueStylesheet(
+        "::cue { background-image: url(data:x'data:) ; background-image: url(https://x/a.png); color: url(data:y') }",
+        scope,
+        true,
+      ),
+    ).toBe('');
+    // Quotes in comments are not strings.
+    const comment = 'background-image: /* " */ url(https://x/b.png) /* " */';
+    expect(scopeCueStylesheet(`@keyframes k { from { ${comment} } }`, scope, true)).toBe('');
+    expect(
+      scopeCueStylesheet(
+        `@font-face { font-family: f; src: /* " */ url(https://x/f.woff) /* " */ }`,
+        scope,
+        true,
+      ),
+    ).toBe('');
+    expect(scopeCueStylesheet(`::cue { ${comment} }`, scope, true)).toBe('');
+  });
+
+  it('keeps data: URLs in image-set() and fonts', () => {
+    expect(
+      scopeCueStylesheet(
+        '::cue { background-image: image-set(type("image/png") "data:a" 1x) }',
+        scope,
+        true,
+      ),
+    ).toBe(
+      `${scope} .vtt-cue > .vtt-bg { background-image: image-set(type("image/png") "data:a" 1x); }`,
+    );
+    const font =
+      'font-family: "My Font"; src: local("A"), url(data:font/woff2;base64,AA) format("woff2")';
+    expect(scopeCueStylesheet(`@font-face { ${font} }`, scope, true)).toContain(font);
+    expect(
+      scopeCueStylesheet('@font-face { font-family: y; src: url(https://x/f.woff) }', scope, true),
+    ).toBe('');
+  });
+
   it('keeps media queries', () => {
     expect(
       scopeCueStylesheet('@media (min-width: 1px) { ::cue { color: lime } }', scope, true),

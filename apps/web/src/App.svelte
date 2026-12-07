@@ -295,23 +295,30 @@
     target instanceof HTMLTextAreaElement ||
     target instanceof HTMLSelectElement;
 
+  /** A modal dialog is open: shortcuts are left to it, rather than acting on the page behind. */
+  const dialogOpen = (): boolean =>
+    exportOpen ||
+    helpOpen ||
+    cleanupOpen ||
+    glossaryOpen ||
+    timingOpen ||
+    rollUpOpen ||
+    regionsOpen ||
+    stylesOpen ||
+    rulesOpen ||
+    shotsOpen ||
+    document.querySelector('dialog[open]') !== null;
+
   function onkeydown(event: KeyboardEvent): void {
     const mod = event.ctrlKey || event.metaKey;
+    if (dialogOpen()) {
+      // Keep the browser's own Save page and Open file dialogs away while one is open.
+      const key = event.key.toLowerCase();
+      if (mod && (key === 's' || key === 'o')) event.preventDefault();
+      return;
+    }
     if (!mod) {
-      if (
-        event.defaultPrevented ||
-        !editor.hasDocument ||
-        exportOpen ||
-        helpOpen ||
-        cleanupOpen ||
-        glossaryOpen ||
-        timingOpen ||
-        rollUpOpen ||
-        regionsOpen ||
-        stylesOpen ||
-        rulesOpen
-      )
-        return;
+      if (event.defaultPrevented || !editor.hasDocument) return;
       if (event.key === ' ' && ownsSpace(event.target)) return;
       const action = actionFor(event, isTyping(event.target));
       if (action) {

@@ -29,12 +29,12 @@ export function effectiveRules(
     .map(([id, entry]) => ({
       id,
       severity: entry.severity,
-      params: {
-        ...RULES[id].defaults,
-        ...entry.params,
-        ...(context.fps && 'fps' in RULES[id].defaults ? { fps: context.fps } : {}),
+      params: ((base) => ({
+        ...base,
+        // A rule counting frames (fps not 0) counts them at the video's rate.
+        ...(context.fps && base['fps'] ? { fps: context.fps } : {}),
         ...overrides[id]?.params,
-      },
+      }))({ ...RULES[id].defaults, ...entry.params } as Record<string, number>),
     }));
 }
 

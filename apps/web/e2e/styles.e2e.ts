@@ -74,3 +74,51 @@ test('has no style sheets for SubRip', async ({ page }) => {
   await open(page, 'cues.srt', '1\n00:00:01,000 --> 00:00:02,000\nHi\n');
   await expect(page.getByRole('button', { name: 'Styles…' })).toBeDisabled();
 });
+
+const LEAKY_STYLE = [
+  'STYLE',
+  '::cue { background-image: image-set("https://example.com/a.png" 1x) }',
+  '::cue(.loud) { background-image: url("https://example.com/b)c.png") }',
+  '::cue(v) { background-image: \\75 rl(https://example.com/d.png) }',
+  "::cue(c) { color: url(data:x'data:) ; background-image: url(https://example.com/e.png); color: url(data:y') }",
+  '@keyframes k { from { background-image: /* " */ url(https://example.com/f.png) /* " */ } }',
+  '::cue(b) { animation: k 1s infinite }',
+  '::cue(i) { background-image: image-set(if(else: "https://example.com/g.png") 1x) }',
+  '',
+].join('\n');
+
+/** Opens a file with STYLE blocks that try to load images, and lists what the page fetched. */
+async function styleFetches(page: Page): Promise<string[]> {
+  const fetched: string[] = [];
+  page.on('request', (r) => {
+    if (!r.url().startsWith('http://localhost')) fetched.push(r.url());
+  });
+  // The Content Security Policy reports anything that got past the app.
+  page.on('console', (m) => {
+    if (/Content Security Policy/i.test(m.text())) fetched.push(m.text());
+  });
+  // Every selector in LEAKY_STYLE matches something in the cue.
+  const text = FILE.replace('WEBVTT\n', `WEBVTT\n\n${LEAKY_STYLE}`).replace(
+    '</c>',
+    '</c> <i>in</i> <b>bold</b>',
+  );
+  await open(page, 'cues.vtt', text);
+  await page.getByRole('button', { name: 'Styles…' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Styles' }).getByTestId('cue-preview').getByText('Hello'),
+  ).toBeVisible();
+  await page.waitForTimeout(500);
+  return fetched;
+}
+
+test('never fetches URLs from a STYLE block', async ({ page }) => {
+  expect(await styleFetches(page)).toEqual([]);
+});
+
+test.describe('without the Content Security Policy', () => {
+  test.use({ bypassCSP: true });
+
+  test('the app itself still drops URLs from a STYLE block', async ({ page }) => {
+    expect(await styleFetches(page)).toEqual([]);
+  });
+});

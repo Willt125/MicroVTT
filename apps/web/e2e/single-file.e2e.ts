@@ -26,6 +26,10 @@ test.beforeAll(async () => {
 test('works when opened from disk', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // The page's Content Security Policy must not block anything the app itself does.
+  page.on('console', (m) => {
+    if (/Content Security Policy/i.test(m.text())) errors.push(m.text());
+  });
   await page.goto(url);
 
   // The parsing worker reads and checks the file.

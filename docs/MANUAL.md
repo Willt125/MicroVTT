@@ -605,7 +605,8 @@ Converting an SRT to WebVTT (in Export) unlocks the WebVTT tools.
   it. Saving, exporting or opening another file clears the autosave. Private windows may not
   allow storage; the status area then says "autosave unavailable".
 - **Remembered in this browser:** your theme, caption renderer, glossary, quality guide and rule
-  changes, and cached waveforms (the 20 most recent media files).
+  changes, cached waveforms (the 20 most recent media files) and shot changes (the 20 most recent
+  videos).
 - **Themes:** System (follows your OS's light or dark mode), GitHub Light, Solarized Light,
   Catppuccin Latte, Dracula, One Dark and Nord.
 
@@ -613,8 +614,8 @@ Converting an SRT to WebVTT (in Export) unlocks the WebVTT tools.
 
 Press **?** in the app for this list. The bottom of that dialog shows the version, which is worth
 including in bug reports: a build handed out between releases adds the commit it came from, as in
-`0.1.0+abc1234`. Single-key shortcuts work when you are not typing in a
-field. Add **Alt** (Option on a Mac) to use them while typing.
+`0.1.0+abc1234`. Shortcuts don't work while a dialog is open. Single-key shortcuts work when you
+are not typing in a field. Add **Alt** (Option on a Mac) to use them while typing.
 
 Buttons, checkboxes and section headers you click with the mouse let go of focus afterwards, so
 `Space` plays or pauses rather than pressing them again. Reach a control with `Tab` and `Space`

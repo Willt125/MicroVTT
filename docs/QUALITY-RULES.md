@@ -160,7 +160,13 @@ the frame rate in the Rules dialog overrides both.
 
 The timing guidelines put the minimum duration at "20 frames (or 4/5 sec)". The General
 Requirements and the templates guide say 5/6 s ("20 frames for 24fps; 25 frames for 29.97fps"),
-which is what is checked: 20 frames is 5/6 s at 24 fps, and 4/5 s only at 25 fps.
+which is what is checked: 20 frames is 5/6 s at 24 fps, and 4/5 s only at 25 fps. It is counted in
+frames, like the frame gaps: at the video's frame rate when media is open, and at 24 fps
+otherwise (20 frames at 24 fps, 21 at 25, 25 at 29.97). Times are whole milliseconds, so 20
+frames at 24 fps comes out at 833 or 834 ms, and both pass; a cue counts the frames that start
+while it is shown. The fix ends the cue on a frame. The other guides' minimum durations, and the
+Japanese guide's 0.5 s, are counted in milliseconds; setting the rule's frame rate to 0 in the
+Rules dialog does the same for the 5/6 s.
 
 ### Netflix English template, and the children's variant
 
